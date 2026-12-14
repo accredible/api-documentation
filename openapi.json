@@ -3,7 +3,7 @@
   "info": {
     "title": "Accredible Credential API",
     "version": "25.08.0", 
-    "description": "The [Accredible](https://www.accredible.com/) Credential API allows you to create and interact with badges and certificates called [Accredible Credentials](https://www.credential.net/10000005).\n\nThere are 3 main objects in Accredible: Credentials, Groups and Designs.\n\n### Getting Started with the API - Video Walkthrough\n\n[![Getting Started with the API Video Walkthrough](https://cdn.accredible.com/api-overview.jpg)](https://us06web.zoom.us/clips/share/_p4jjy0LQ-WOaQPviLor1A)\n\n# Objects Overview\n## Credentials\n[Credentials](#tag/Credentials) are the core object in the API. They collect all of the data related to a course, training activity or achievement and the recipient/participant information.\n\nYou should create a credential for each achievement completion that a recipient has. For example if John Doe finishes the Programming 101 course we should create one credential to represent that. If John Doe achieves something else then he would need a new credential.\n\n## Groups\n\n[Groups](#tag/Groups) represent an achievement such as a course or qualification. They contain information about the achievement and have multiple Credentials attached to them.\n\nFor example you should create a group for the Introduction to Programming course. You'd provide the Course Name, Course Description and Course URL. In the future you can pass the name or ID of this group when creating a credential so that the credential is passed all the information relating to the achievement.\n\n## Designs\n\n[Designs](#tag/Designs) provide a visual specification for how a Credential should be rendered. Designs can be used across multiple Groups.\n\nFor example if we have three courses: Intro to Basic Programming, Intro to Advanced Programming and Intro to DevOps each of these may have the same design for their Credentials. When creating or updating their corresponding Groups you would attach the desired design accordingly.\n\n## Departments\n\n[Departments](#tag/Departments), if enabled for your account allow you to manage multiple, independent organization groups. Each Department is entirely separate with its own Designs, Groups, Branding, etc. You cannot share data between Departments except Billing and Administrators.\n\n## Attributes\n\n[Attributes](#tag/Attributes), are used to merge information with your badge or certificate designs and email templates. Attributes act as placeholders for information and can be added to certificate designs and email templates.\n\n## Skills Frameworks\n\n[Skills Frameworks](#tag/Skills-Frameworks) are structured taxonomies of skills — Accredible-maintained ones such as O*NET, ESCO and NACE, plus any your organization uploads itself. Tagging a Group against a framework version replaces the Group's free-text `learning_outcomes` with skills that carry a stable identifier and a known position in a recognized taxonomy.\n\nFor example, instead of listing `\"Reading Books\"` on your Introduction to Programming group, you can attach the O*NET skill `Reading Comprehension` together with the trail it sits on — Worker Requirements → Basic Skills → Content.\n\nFrameworks are read-only over the API: you discover the frameworks enabled for a department, search their skills, then select those skills when creating or updating a Group. Uploading and managing frameworks is done in the Accredible Dashboard.\n\n# API Keys\n\nAPI keys are used as Authorization tokens in the header in all authenticated API endpoints. These Keys are managed in the [Accredible Dashboard](https://dashboard.accredible.com/). There are two types of API Keys, those that are account wide and work on all assets and those that are related to a specific department. API keys scoped to a specific department can only access the resources (Credentials, Groups, Designs etc.) belonging to that department.\n\n# Single sign-on options\n\n[Single sign-on](#tag/SSO) in addition to the student authentication provided by Accredible, you can also use single sign-on to authenticate your student into Accredible and they can directly sign-in.\n\nSSO is also available via our Integrations and via SAML 2.0.\n\n# Rate Limiting\n\nWe allow up to 2000 requests every 5 minutes from a single IP address, but some higher security endpoints have stricter rate limiting. Requests are counted in 30 second periods.\n\nIf you attempt to make requests more quickly than permitted by these rules, you may receive a `429 Too Many Requests` response from an endpoint.\n\n# Errors\n\nAccredible uses conventional HTTP response codes to indicate the success or failure of an API request. Most error response formats are consistent across API versions, with some differences in bulk operations.\n\n## HTTP Status Codes\n\n| Status Code | Description |\n| ----------- | ----------- |\n| **2xx** | Success |\n| 200 | OK - The request was successful |\n| 207 | Multi-Status - Partial success. Returned by v2 bulk operations, and by Group create/update/clone when skills frameworks are involved |\n| **4xx** | Client Error |\n| 400 | Bad Request - Invalid request parameters |\n| 401 | Unauthorized - Invalid or missing API key |\n| 403 | Forbidden - Insufficient permissions |\n| 404 | Not Found - Resource not found |\n| 422 | Unprocessable Entity - Validation errors |\n| 429 | Too Many Requests - Rate limit exceeded |\n| **5xx** | Server Error |\n| 500 | Internal Server Error |\n\n## Common Error Formats\n\nMost API endpoints use these standard error formats:\n\n**Search Query Errors (400)**\n```json\n{\n  \"code\": 400,\n  \"message\": \"Sort order increasing is not supported\",\n  \"status\": \"invalid_search_query\",\n  \"errors\": {}\n}\n```\n\n**Unauthorized (401):**\n```\nHTTP Token: Access denied.\n```\n\n```json\n{\n  \"success\": false,\n  \"data\": \"Not enough or too many segments\"\n}\n```\n\n```json\n{\n  \"success\": false,\n  \"data\": \"Sorry, You are not authorized, visit accredible.com for this\"\n}\n```\n\n**Forbidden (403):**\n```json\n{\n  \"errors\": \"Private Certificate, use key\"\n}\n```\n\n**Not Found (404):**\n```json\n{\n  \"errors\": \"Doesn't exist\"\n}\n```\n\n```json\n{\n  \"error\": \"Not found\"\n}\n```\n\n```json\n{\n  \"success\": false,\n  \"data\": \"Group does not exist\"\n}\n```\n\n**Unprocessable Entity (422):**\n```json\n{\n  \"errors\": \"Invalid Group\"\n}\n```\n\n```json\n{\n  \"errors\": \"Can not create credential without recipient data\"\n}\n```\n\n```json\n{\n  \"errors\": {\n    \"course_name\": [\n      \"can't be blank\"\n    ],\n    \"course_description\": [\n      \"can't be blank\"\n    ]\n  }\n}\n```\n\nEndpoints that validate each item in a batch separately return one entry per failed item. `POST /v1/credentials/bulk_create` returns an array with no row index, so entries cannot be mapped back to the Credentials you sent:\n\n```json\n{\n  \"errors\": [\n    {\n      \"user\": [\n        \"Could not assign user to the credential\",\n        \"must exist\"\n      ]\n    }\n  ]\n}\n```\n\n**Internal Server Error (500):**\n```json\n{\n  \"errors\": \"Internal server error\"\n}\n```\n\n## Bulk Operations Error Handling\n\n### V2 Bulk Create (Mixed Results Supported)\n\n**All Successful (200):**\n```json\n{\n  \"results\": [\n    {\n      \"credential\": { /* credential object */ }\n    },\n    {\n      \"credential\": { /* credential object */ }\n    }\n  ]\n}\n```\n\n**Mixed Success/Failure (207 Multi-Status):**\n```json\n{\n  \"results\": [\n    {\n      \"credential\": { /* successful credential */ }\n    },\n    {\n      \"error\": {\n        \"code\": \"credential_invalid\",\n        \"message\": \"The credential is not valid\",\n        \"details\": [\n          {\n            \"property\": \"recipient_name\",\n            \"reason\": \"blank\"\n          }\n        ]\n      }\n    },\n    {\n      \"credential\": { /* successful but unpublished */ },\n      \"error\": {\n        \"code\": \"insufficient_credits\",\n        \"message\": \"The credential was created but not published\"\n      }\n    }\n  ]\n}\n```\n\n**All Failed (422):**\n```json\n{\n  \"results\": [\n    {\n      \"error\": {\n        \"code\": \"credential_invalid\",\n        \"message\": \"The credential is not valid\",\n        \"details\": [\n          {\n            \"property\": \"course_name\",\n            \"reason\": \"blank\"\n          }\n        ]\n      }\n    }\n  ]\n}\n```\n\n## Skills Frameworks Error Handling\n\n### Framework Endpoints (401, 403, 400, 404)\n\n`GET /v1/skill_frameworks` and `GET /v1/skill_frameworks/{id}/versions/{version_id}/skills` use the standard error format, with a machine-readable `status`:\n\n```json\n{\n  \"code\": 403,\n  \"message\": \"Your plan does not include access to skills frameworks\",\n  \"status\": \"plan_not_entitled\",\n  \"errors\": {}\n}\n```\n\n| Code | `status` | `message` | Cause |\n| ---- | -------- | --------- | ----- |\n| 401 | — | — | Missing or invalid API key. Authentication runs before the framework checks, so the body is the API's standard plain-text `HTTP Token: Access denied.` rather than the JSON shape above. |\n| 403 | `plan_not_entitled` | Your plan does not include access to skills frameworks | Your plan does not include the skills frameworks feature. |\n| 400 | `missing_department_id` | department_id is required | `department_id` was not supplied to the framework list endpoint. |\n| 403 | `invalid_department` | Invalid Department ID | The `department_id` is not a Department your API key can access. |\n| 404 | `not_found` | Skills framework not found | The framework does not exist, or it is a custom framework belonging to another organization. |\n| 400 | `invalid_version` | This version does not belong to the specified framework | The version id belongs to a different framework, or the version is not published. |\n| 400 | `invalid_query` | Query must be at least 2 characters | The skills search `query` was missing or shorter than 2 characters. |\n\nChecks run in that order, so a request that is both unentitled and missing `department_id` returns the 403.\n\n### Group Writes — Partial Success (207 Multi-Status)\n\nSkills framework problems do not fail a Group write, with one exception — a Group that is already framework-backed on a plan that no longer includes skills frameworks, covered under **Plan Downgrade (403)** below. Otherwise `POST /v1/issuer/groups`, `PUT /v1/issuer/groups/{group_id}` and `POST /v1/issuer/groups/{group_id}/clone` still create, update or clone the Group, attach every skill that was valid, and return `207` with the problems itemized:\n\n```json\n{\n  \"group\": { /* the group as it was saved */ },\n  \"errors\": [\n    {\n      \"code\": \"skills_not_attached\",\n      \"message\": \"One or more framework skills were not attached — they do not belong to framework version 512 or are not taggable: 999999991\"\n    }\n  ]\n}\n```\n\nAlways read `group.skill_framework` and `group.skills` from a 207 response to see what was actually saved. More than one error can be returned: input-shape errors come first, then `skills_not_attached`, then `breadcrumb_ids_invalid`.\n\n| `code` | Meaning |\n| ------ | ------- |\n| `framework_params_incomplete` | Only one of `skill_framework_version_id` / `framework_skills` was sent, or `framework_skills` was empty alongside a version. Send both, with at least one skill. |\n| `plan_not_entitled` | Your plan does not include skills frameworks, so no skills were attached. |\n| `version_not_found` | There is no published framework version with that id. Draft versions are not visible to the API. |\n| `framework_not_available` | The version's framework is not enabled for this Group's Department. |\n| `version_retired` | The target version has been retired — use the framework's `active` version instead. On clone, it means the source Group's skills could not be copied: either its version is retired, or its framework is mid-retirement for that Department, in which case the version itself still reads as `active`. |\n| `framework_skills_malformed` | An entry in `framework_skills` is not shaped like `{ id, breadcrumb_ids }`. The message names the offending index and field. |\n| `skills_not_attached` | The listed skill ids do not belong to the given framework version, or they are structural nodes that cannot be tagged. |\n| `breadcrumb_ids_invalid` | The listed skills' `breadcrumb_ids` are not a real trail in that version — unknown ids, a broken parent chain, a repeated node, or an empty trail for a skill that has a parent. |\n\n### Plan Downgrade (403)\n\nIf your plan does not include access to skills frameworks and you send framework parameters for a Group that is **already** framework-backed, `PUT /v1/issuer/groups/{group_id}` fails outright and nothing in the request is saved:\n\n```json\n{\n  \"success\": false,\n  \"data\": \"Your plan no longer supports this framework. Contact support to upgrade.\"\n}\n```\n\nThe Group's framework and skills stay saved and are still returned when you read it, and you can always move it back to free-text skills by sending `\"framework_skills\": null`."
+    "description": "The [Accredible](https://www.accredible.com/) Credential API allows you to create and interact with badges and certificates called [Accredible Credentials](https://www.credential.net/10000005).\n\nThere are 3 main objects in Accredible: Credentials, Groups and Designs.\n\n### Getting Started with the API - Video Walkthrough\n\n[![Getting Started with the API Video Walkthrough](https://cdn.accredible.com/api-overview.jpg)](https://us06web.zoom.us/clips/share/_p4jjy0LQ-WOaQPviLor1A)\n\n# Objects Overview\n## Credentials\n[Credentials](#tag/Credentials) are the core object in the API. They collect all of the data related to a course, training activity or achievement and the recipient/participant information.\n\nYou should create a credential for each achievement completion that a recipient has. For example if John Doe finishes the Programming 101 course we should create one credential to represent that. If John Doe achieves something else then he would need a new credential.\n\n## Groups\n\n[Groups](#tag/Groups) represent an achievement such as a course or qualification. They contain information about the achievement and have multiple Credentials attached to them.\n\nFor example you should create a group for the Introduction to Programming course. You'd provide the Course Name, Course Description and Course URL. In the future you can pass the name or ID of this group when creating a credential so that the credential is passed all the information relating to the achievement.\n\n## Designs\n\n[Designs](#tag/Designs) provide a visual specification for how a Credential should be rendered. Designs can be used across multiple Groups.\n\nFor example if we have three courses: Intro to Basic Programming, Intro to Advanced Programming and Intro to DevOps each of these may have the same design for their Credentials. When creating or updating their corresponding Groups you would attach the desired design accordingly.\n\n## Departments\n\n[Departments](#tag/Departments), if enabled for your account allow you to manage multiple, independent organization groups. Each Department is entirely separate with its own Designs, Groups, Branding, etc. You cannot share data between Departments except Billing and Administrators.\n\n## Attributes\n\n[Attributes](#tag/Attributes), are used to merge information with your badge or certificate designs and email templates. Attributes act as placeholders for information and can be added to certificate designs and email templates.\n\n## Skills Frameworks\n\n[Skills Frameworks](#tag/Skills-Frameworks) are structured taxonomies of skills — Accredible-maintained ones such as O*NET, ESCO and NACE, plus any your organization uploads itself. Tagging a Group against a framework version replaces the Group's free-text `learning_outcomes` with skills that carry a stable identifier and a known position in a recognized taxonomy.\n\nFor example, instead of listing `\"Reading Books\"` on your Introduction to Programming group, you can attach the O*NET skill `Reading Comprehension` together with the trail it sits on — Worker Requirements → Basic Skills → Content.\n\nFrameworks are read-only over the API: you discover the frameworks enabled for a department, search their skills, then select those skills when creating or updating a Group. Uploading and managing frameworks is done in the Accredible Dashboard.\n\n# API Keys\n\nAPI keys are used as Authorization tokens in the header in all authenticated API endpoints. These Keys are managed in the [Accredible Dashboard](https://dashboard.accredible.com/). There are two types of API Keys, those that are account wide and work on all assets and those that are related to a specific department. API keys scoped to a specific department can only access the resources (Credentials, Groups, Designs etc.) belonging to that department.\n\n# Single sign-on options\n\n[Single sign-on](#tag/SSO) in addition to the student authentication provided by Accredible, you can also use single sign-on to authenticate your student into Accredible and they can directly sign-in.\n\nSSO is also available via our Integrations and via SAML 2.0.\n\n# Rate Limiting\n\nWe allow up to 2000 requests every 5 minutes from a single IP address, but some higher security endpoints have stricter rate limiting. Requests are counted in 30 second periods.\n\nIf you attempt to make requests more quickly than permitted by these rules, you may receive a `429 Too Many Requests` response from an endpoint.\n\n# Errors\n\nAccredible uses conventional HTTP response codes to indicate the success or failure of an API request. Most error response formats are consistent across API versions, with some differences in bulk operations.\n\n## HTTP Status Codes\n\n| Status Code | Description |\n| ----------- | ----------- |\n| **2xx** | Success |\n| 200 | OK - The request was successful |\n| 207 | Multi-Status - Partial success. Returned by v2 bulk operations, and by Group create/update/clone when framework skills or alignments are only partly saved |\n| **4xx** | Client Error |\n| 400 | Bad Request - Invalid request parameters |\n| 401 | Unauthorized - Invalid or missing API key |\n| 403 | Forbidden - Insufficient permissions |\n| 404 | Not Found - Resource not found |\n| 422 | Unprocessable Entity - Validation errors |\n| 429 | Too Many Requests - Rate limit exceeded |\n| **5xx** | Server Error |\n| 500 | Internal Server Error |\n\n## Common Error Formats\n\nMost API endpoints use these standard error formats:\n\n**Search Query Errors (400)**\n```json\n{\n  \"code\": 400,\n  \"message\": \"Sort order increasing is not supported\",\n  \"status\": \"invalid_search_query\",\n  \"errors\": {}\n}\n```\n\n**Unauthorized (401):**\n```\nHTTP Token: Access denied.\n```\n\n```json\n{\n  \"success\": false,\n  \"data\": \"Not enough or too many segments\"\n}\n```\n\n```json\n{\n  \"success\": false,\n  \"data\": \"Sorry, You are not authorized, visit accredible.com for this\"\n}\n```\n\n**Forbidden (403):**\n```json\n{\n  \"errors\": \"Private Certificate, use key\"\n}\n```\n\n**Not Found (404):**\n```json\n{\n  \"errors\": \"Doesn't exist\"\n}\n```\n\n```json\n{\n  \"error\": \"Not found\"\n}\n```\n\n```json\n{\n  \"success\": false,\n  \"data\": \"Group does not exist\"\n}\n```\n\n**Unprocessable Entity (422):**\n```json\n{\n  \"errors\": \"Invalid Group\"\n}\n```\n\n```json\n{\n  \"errors\": \"Can not create credential without recipient data\"\n}\n```\n\n```json\n{\n  \"errors\": {\n    \"course_name\": [\n      \"can't be blank\"\n    ],\n    \"course_description\": [\n      \"can't be blank\"\n    ]\n  }\n}\n```\n\nEndpoints that validate each item in a batch separately return one entry per failed item. `POST /v1/credentials/bulk_create` returns an array with no row index, so entries cannot be mapped back to the Credentials you sent:\n\n```json\n{\n  \"errors\": [\n    {\n      \"user\": [\n        \"Could not assign user to the credential\",\n        \"must exist\"\n      ]\n    }\n  ]\n}\n```\n\n**Internal Server Error (500):**\n```json\n{\n  \"errors\": \"Internal server error\"\n}\n```\n\n## Bulk Operations Error Handling\n\n### V2 Bulk Create (Mixed Results Supported)\n\n**All Successful (200):**\n```json\n{\n  \"results\": [\n    {\n      \"credential\": { /* credential object */ }\n    },\n    {\n      \"credential\": { /* credential object */ }\n    }\n  ]\n}\n```\n\n**Mixed Success/Failure (207 Multi-Status):**\n```json\n{\n  \"results\": [\n    {\n      \"credential\": { /* successful credential */ }\n    },\n    {\n      \"error\": {\n        \"code\": \"credential_invalid\",\n        \"message\": \"The credential is not valid\",\n        \"details\": [\n          {\n            \"property\": \"recipient_name\",\n            \"reason\": \"blank\"\n          }\n        ]\n      }\n    },\n    {\n      \"credential\": { /* successful but unpublished */ },\n      \"error\": {\n        \"code\": \"insufficient_credits\",\n        \"message\": \"The credential was created but not published\"\n      }\n    }\n  ]\n}\n```\n\n**All Failed (422):**\n```json\n{\n  \"results\": [\n    {\n      \"error\": {\n        \"code\": \"credential_invalid\",\n        \"message\": \"The credential is not valid\",\n        \"details\": [\n          {\n            \"property\": \"course_name\",\n            \"reason\": \"blank\"\n          }\n        ]\n      }\n    }\n  ]\n}\n```\n\n## Skills Frameworks Error Handling\n\n### Framework Endpoints (401, 403, 400, 404)\n\n`GET /v1/skill_frameworks` and `GET /v1/skill_frameworks/{id}/versions/{version_id}/skills` use the standard error format, with a machine-readable `status`:\n\n```json\n{\n  \"code\": 403,\n  \"message\": \"Your plan does not include access to skills frameworks\",\n  \"status\": \"plan_not_entitled\",\n  \"errors\": {}\n}\n```\n\n| Code | `status` | `message` | Cause |\n| ---- | -------- | --------- | ----- |\n| 401 | — | — | Missing or invalid API key. Authentication runs before the framework checks, so the body is the API's standard plain-text `HTTP Token: Access denied.` rather than the JSON shape above. |\n| 403 | `plan_not_entitled` | Your plan does not include access to skills frameworks | Your plan does not include the skills frameworks feature. |\n| 400 | `missing_department_id` | department_id is required | `department_id` was not supplied to the framework list endpoint. |\n| 403 | `invalid_department` | Invalid Department ID | The `department_id` is not a Department your API key can access. |\n| 404 | `not_found` | Skills framework not found | The framework does not exist, or it is a custom framework belonging to another organization. |\n| 400 | `invalid_version` | This version does not belong to the specified framework | The version id belongs to a different framework, or the version is not published. |\n| 400 | `invalid_query` | Query must be at least 2 characters | The skills search `query` was missing or shorter than 2 characters. |\n\nChecks run in that order, so a request that is both unentitled and missing `department_id` returns the 403.\n\n### Group Writes — Partial Success (207 Multi-Status)\n\nSkills framework problems do not fail a Group write, with one exception — a Group that is already framework-backed on a plan that no longer includes skills frameworks, covered under **Plan Downgrade (403)** below. Otherwise `POST /v1/issuer/groups`, `PUT /v1/issuer/groups/{group_id}` and `POST /v1/issuer/groups/{group_id}/clone` still create, update or clone the Group, attach every skill that was valid, and return `207` with the problems itemized:\n\n```json\n{\n  \"group\": { /* the group as it was saved */ },\n  \"errors\": [\n    {\n      \"code\": \"skills_not_attached\",\n      \"message\": \"One or more framework skills were not attached — they do not belong to framework version 512 or are not taggable: 999999991\"\n    }\n  ]\n}\n```\n\nAlways read `group.skill_framework`, `group.skills` and `group.alignments` from a 207 response to see what was actually saved. More than one error can be returned: input-shape errors come first, then `skills_not_attached`, then `breadcrumb_ids_invalid`, then any `alignments` errors.\n\n| `code` | Meaning |\n| ------ | ------- |\n| `framework_params_incomplete` | Only one of `skill_framework_version_id` / `framework_skills` was sent, or `framework_skills` was empty alongside a version. Send both, with at least one skill. |\n| `plan_not_entitled` | Your plan does not include skills frameworks, so no skills were attached. |\n| `version_not_found` | There is no published framework version with that id. Draft versions are not visible to the API. |\n| `framework_not_available` | The version's framework is not enabled for this Group's Department. |\n| `version_retired` | The target version has been retired — use the framework's `active` version instead. On clone, it means the source Group's skills could not be copied: either its version is retired, or its framework is mid-retirement for that Department, in which case the version itself still reads as `active`. |\n| `framework_skills_malformed` | An entry in `framework_skills` is not shaped like `{ id, breadcrumb_ids }`. The message names the offending index and field. |\n| `skills_not_attached` | The listed skill ids do not belong to the given framework version, or they are structural nodes that cannot be tagged. |\n| `breadcrumb_ids_invalid` | The listed skills' `breadcrumb_ids` are not a real trail in that version — unknown ids, a broken parent chain, a repeated node, or an empty trail for a skill that has a parent. |\n| `alignments_malformed` | `alignments` was neither an array nor `null`, so no alignments were saved. On update, the Group's stored alignments are left as they were. |\n| `alignment_invalid` | One entry in `alignments` was skipped. The message starts with the entry's zero-based position and gives the reason. Reasons are a missing `targetName` or `targetUrl`, a `targetUrl` that is not an absolute `http` or `https` URL, a `targetType` outside the allowed values, a value over its length limit, an entry that is not an object, or an entry beyond the limit of 100 alignments per Group. |\n\nThe last two codes concern `alignments`, which do not depend on skills frameworks: each valid entry is saved and each invalid one is reported.\n\n```json\n{\n  \"group\": { /* the group as it was saved */ },\n  \"errors\": [\n    {\n      \"code\": \"alignment_invalid\",\n      \"message\": \"alignments[1]: targetUrl can't be blank\"\n    }\n  ]\n}\n```\n\n### Plan Downgrade (403)\n\nIf your plan does not include access to skills frameworks and you send framework parameters for a Group that is **already** framework-backed, `PUT /v1/issuer/groups/{group_id}` fails outright and nothing in the request is saved:\n\n```json\n{\n  \"success\": false,\n  \"data\": \"Your plan no longer supports this framework. Contact support to upgrade.\"\n}\n```\n\nThe Group's framework and skills stay saved and are still returned when you read it, and you can always move it back to free-text skills by sending `\"framework_skills\": null`."
   },
   "servers": [
     {
@@ -5679,6 +5679,51 @@
                               "breadcrumbs"
                             ]
                           }
+                        },
+                        "alignments": {
+                          "type": "array",
+                          "description": "Alignments of this Group to competencies, credentials or standards defined outside Accredible, each shaped as an Open Badges 3.0 `Alignment`. Empty when the Group has none; never `null`.\n\nThe array combines two sources:\n\n- **Derived from framework skills.** One entry for each distinct framework skill on the Group that has a `url`, ordered by name, with the framework's name as `targetFramework` and `ceasn:Competency` as `targetType`. These follow the Group's `skills` and are not stored separately.\n- **Stored on the Group.** The entries written through `alignments` on [Create a Group](#operation/Create%20a%20Group), [Update a Group](#operation/Update%20a%20Group) and [Clone a Group](#operation/Clone%20a%20Group), in the order they were first added.\n\nDerived entries come first. A stored alignment that has the same `targetUrl` as a framework skill is returned in place of the derived entry.\n\nThe same alignments are published as `alignment` in the Open Badges 2.0 and 3.0 data of the credentials issued from this Group.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "array",
+                                "description": "Always `[\"Alignment\"]`. Ignored when you send the entry back in a request.",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "targetName": {
+                                "type": "string",
+                                "description": "Name of what the Group aligns to. For a derived entry, the skill's name as the framework has it."
+                              },
+                              "targetUrl": {
+                                "type": "string",
+                                "description": "URL of what the Group aligns to. For a derived entry, the skill's `url`. Unique within the array."
+                              },
+                              "targetCode": {
+                                "type": "string",
+                                "description": "Identifier of the target within its framework or registry. For a derived entry, the skill's `identifier`. Omitted when there is none."
+                              },
+                              "targetDescription": {
+                                "type": "string",
+                                "description": "Short description of the target. For a derived entry, the skill's `description`. Omitted when there is none."
+                              },
+                              "targetFramework": {
+                                "type": "string",
+                                "description": "Name of the framework or registry the target belongs to. Omitted when there is none."
+                              },
+                              "targetType": {
+                                "type": "string",
+                                "description": "Kind of target, for example `ceasn:Competency` or `ceterms:Credential`. Omitted when there is none."
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "targetName",
+                              "targetUrl"
+                            ]
+                          }
                         }
                       }
                     }
@@ -5815,6 +5860,40 @@
                           }
                         ]
                       }
+                    ],
+                    "alignments": [
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Active Listening",
+                        "targetUrl": "https://www.onetonline.org/find/descriptor/result/2.A.1.b",
+                        "targetCode": "2.A.1.b",
+                        "targetDescription": "Giving full attention to what other people are saying, taking time to understand the points being made.",
+                        "targetFramework": "O*NET Skills",
+                        "targetType": "ceasn:Competency"
+                      },
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Reading Comprehension",
+                        "targetUrl": "https://www.onetonline.org/find/descriptor/result/2.A.1.a",
+                        "targetCode": "2.A.1.a",
+                        "targetDescription": "Understanding written sentences and paragraphs in work related documents.",
+                        "targetFramework": "O*NET Skills",
+                        "targetType": "ceasn:Competency"
+                      },
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Intro to Programming",
+                        "targetUrl": "https://registry.example.org/credentials/intro-to-programming",
+                        "targetCode": "ce-0f8b2c1e-4d5a-4b6c-9e7f-1a2b3c4d5e6f",
+                        "targetFramework": "Example Credential Registry",
+                        "targetType": "ceterms:Credential"
+                      }
                     ]
                   }
                 }
@@ -5822,7 +5901,7 @@
             }
           },
           "207": {
-            "description": "Multi-Status - the Group was created, but one or more framework skills could not be attached. The Group always exists; only skill attachment is partial.",
+            "description": "Multi-Status - the Group was created, but one or more framework skills could not be attached or one or more `alignments` entries were not stored. The Group always exists; only its framework skills and alignments are partial.",
             "headers": {},
             "content": {
               "application/json": {
@@ -5831,11 +5910,11 @@
                   "properties": {
                     "group": {
                       "type": "object",
-                      "description": "The Group as it was saved. Every field is the same as in the `200` response — read `skill_framework` and `skills` to see what was actually attached."
+                      "description": "The Group as it was saved. Every field is the same as in the `200` response — read `skill_framework`, `skills` and `alignments` to see what was actually saved."
                     },
                     "errors": {
                       "type": "array",
-                      "description": "One entry per problem. More than one can be returned: input-shape problems come first, then `skills_not_attached`, then `breadcrumb_ids_invalid`. See [Skills Frameworks Error Handling](#section/Errors/Skills-Frameworks-Error-Handling) for what each code means.",
+                      "description": "One entry per problem. More than one can be returned: input-shape problems come first, then `skills_not_attached`, then `breadcrumb_ids_invalid`, then any `alignments` errors. See [Skills Frameworks Error Handling](#section/Errors/Skills-Frameworks-Error-Handling) for what each code means.",
                       "items": {
                         "type": "object",
                         "properties": {
@@ -5849,7 +5928,9 @@
                               "version_retired",
                               "framework_skills_malformed",
                               "skills_not_attached",
-                              "breadcrumb_ids_invalid"
+                              "breadcrumb_ids_invalid",
+                              "alignments_malformed",
+                              "alignment_invalid"
                             ]
                           },
                           "message": {
@@ -6003,6 +6084,15 @@
                         59299,
                         59300
                       ]
+                    }
+                  ],
+                  "alignments": [
+                    {
+                      "targetName": "Intro to Programming",
+                      "targetUrl": "https://registry.example.org/credentials/intro-to-programming",
+                      "targetCode": "ce-0f8b2c1e-4d5a-4b6c-9e7f-1a2b3c4d5e6f",
+                      "targetFramework": "Example Credential Registry",
+                      "targetType": "ceterms:Credential"
                     }
                   ]
                 }
@@ -6182,6 +6272,51 @@
                       },
                       "required": [
                         "id"
+                      ]
+                    }
+                  },
+                  "alignments": {
+                    "type": "array",
+                    "description": "External alignments for the Group: links to competencies, credentials or standards defined outside Accredible, for example the Group's entry in a credential registry. Each entry uses the property names of an Open Badges 3.0 `Alignment`. Alignments do not depend on [Skills Frameworks](#tag/Skills-Frameworks), so you can send them for a Group that uses free-text `learning_outcomes`.\n\nEvery valid entry is stored; every invalid one is skipped and itemized in the `errors` array of a `207` response with the code `alignment_invalid`. An invalid entry never stops the Group from being created, so read `alignments` back from the response to see what was stored. A Group stores at most 100 alignments.\n\nThe `alignments` array in the response also lists the alignments derived from the Group's framework skills. You do not send those.",
+                    "nullable": true,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "targetName": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Name of what the Group aligns to."
+                        },
+                        "targetUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "maxLength": 2000,
+                          "description": "Absolute `http` or `https` URL of what the Group aligns to, ideally a page that describes it. It identifies the alignment within the Group: no two stored alignments on a Group share a `targetUrl`, and if you send the same one twice the later entry wins."
+                        },
+                        "targetCode": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Identifier of the target within its framework or registry, when it has one."
+                        },
+                        "targetDescription": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "description": "Short description of the target."
+                        },
+                        "targetFramework": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Name of the framework or registry the target belongs to."
+                        },
+                        "targetType": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Kind of target. One of `ceasn:Competency`, `ceterms:Credential`, `CFItem`, `CFRubric`, `CFRubricCriterion`, `CFRubricCriterionLevel` or `CTDL`, or your own value made of `ext:` followed by letters, digits, `.`, `_` or `-` (for example `ext:JobRole`)."
+                        }
+                      },
+                      "required": [
+                        "targetName",
+                        "targetUrl"
                       ]
                     }
                   }
@@ -6510,6 +6645,51 @@
                               "breadcrumbs"
                             ]
                           }
+                        },
+                        "alignments": {
+                          "type": "array",
+                          "description": "Alignments of this Group to competencies, credentials or standards defined outside Accredible, each shaped as an Open Badges 3.0 `Alignment`. Empty when the Group has none; never `null`.\n\nThe array combines two sources:\n\n- **Derived from framework skills.** One entry for each distinct framework skill on the Group that has a `url`, ordered by name, with the framework's name as `targetFramework` and `ceasn:Competency` as `targetType`. These follow the Group's `skills` and are not stored separately.\n- **Stored on the Group.** The entries written through `alignments` on [Create a Group](#operation/Create%20a%20Group), [Update a Group](#operation/Update%20a%20Group) and [Clone a Group](#operation/Clone%20a%20Group), in the order they were first added.\n\nDerived entries come first. A stored alignment that has the same `targetUrl` as a framework skill is returned in place of the derived entry.\n\nThe same alignments are published as `alignment` in the Open Badges 2.0 and 3.0 data of the credentials issued from this Group.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "array",
+                                "description": "Always `[\"Alignment\"]`. Ignored when you send the entry back in a request.",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "targetName": {
+                                "type": "string",
+                                "description": "Name of what the Group aligns to. For a derived entry, the skill's name as the framework has it."
+                              },
+                              "targetUrl": {
+                                "type": "string",
+                                "description": "URL of what the Group aligns to. For a derived entry, the skill's `url`. Unique within the array."
+                              },
+                              "targetCode": {
+                                "type": "string",
+                                "description": "Identifier of the target within its framework or registry. For a derived entry, the skill's `identifier`. Omitted when there is none."
+                              },
+                              "targetDescription": {
+                                "type": "string",
+                                "description": "Short description of the target. For a derived entry, the skill's `description`. Omitted when there is none."
+                              },
+                              "targetFramework": {
+                                "type": "string",
+                                "description": "Name of the framework or registry the target belongs to. Omitted when there is none."
+                              },
+                              "targetType": {
+                                "type": "string",
+                                "description": "Kind of target, for example `ceasn:Competency` or `ceterms:Credential`. Omitted when there is none."
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "targetName",
+                              "targetUrl"
+                            ]
+                          }
                         }
                       }
                     }
@@ -6640,6 +6820,40 @@
                             "identifier": "2.A.1"
                           }
                         ]
+                      }
+                    ],
+                    "alignments": [
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Active Listening",
+                        "targetUrl": "https://www.onetonline.org/find/descriptor/result/2.A.1.b",
+                        "targetCode": "2.A.1.b",
+                        "targetDescription": "Giving full attention to what other people are saying, taking time to understand the points being made.",
+                        "targetFramework": "O*NET Skills",
+                        "targetType": "ceasn:Competency"
+                      },
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Reading Comprehension",
+                        "targetUrl": "https://www.onetonline.org/find/descriptor/result/2.A.1.a",
+                        "targetCode": "2.A.1.a",
+                        "targetDescription": "Understanding written sentences and paragraphs in work related documents.",
+                        "targetFramework": "O*NET Skills",
+                        "targetType": "ceasn:Competency"
+                      },
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Intro to Programming",
+                        "targetUrl": "https://registry.example.org/credentials/intro-to-programming",
+                        "targetCode": "ce-0f8b2c1e-4d5a-4b6c-9e7f-1a2b3c4d5e6f",
+                        "targetFramework": "Example Credential Registry",
+                        "targetType": "ceterms:Credential"
                       }
                     ]
                   }
@@ -6983,6 +7197,51 @@
                               "breadcrumbs"
                             ]
                           }
+                        },
+                        "alignments": {
+                          "type": "array",
+                          "description": "Alignments of this Group to competencies, credentials or standards defined outside Accredible, each shaped as an Open Badges 3.0 `Alignment`. Empty when the Group has none; never `null`.\n\nThe array combines two sources:\n\n- **Derived from framework skills.** One entry for each distinct framework skill on the Group that has a `url`, ordered by name, with the framework's name as `targetFramework` and `ceasn:Competency` as `targetType`. These follow the Group's `skills` and are not stored separately.\n- **Stored on the Group.** The entries written through `alignments` on [Create a Group](#operation/Create%20a%20Group), [Update a Group](#operation/Update%20a%20Group) and [Clone a Group](#operation/Clone%20a%20Group), in the order they were first added.\n\nDerived entries come first. A stored alignment that has the same `targetUrl` as a framework skill is returned in place of the derived entry.\n\nThe same alignments are published as `alignment` in the Open Badges 2.0 and 3.0 data of the credentials issued from this Group.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "array",
+                                "description": "Always `[\"Alignment\"]`. Ignored when you send the entry back in a request.",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "targetName": {
+                                "type": "string",
+                                "description": "Name of what the Group aligns to. For a derived entry, the skill's name as the framework has it."
+                              },
+                              "targetUrl": {
+                                "type": "string",
+                                "description": "URL of what the Group aligns to. For a derived entry, the skill's `url`. Unique within the array."
+                              },
+                              "targetCode": {
+                                "type": "string",
+                                "description": "Identifier of the target within its framework or registry. For a derived entry, the skill's `identifier`. Omitted when there is none."
+                              },
+                              "targetDescription": {
+                                "type": "string",
+                                "description": "Short description of the target. For a derived entry, the skill's `description`. Omitted when there is none."
+                              },
+                              "targetFramework": {
+                                "type": "string",
+                                "description": "Name of the framework or registry the target belongs to. Omitted when there is none."
+                              },
+                              "targetType": {
+                                "type": "string",
+                                "description": "Kind of target, for example `ceasn:Competency` or `ceterms:Credential`. Omitted when there is none."
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "targetName",
+                              "targetUrl"
+                            ]
+                          }
                         }
                       }
                     }
@@ -7116,6 +7375,40 @@
                           }
                         ]
                       }
+                    ],
+                    "alignments": [
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Active Listening",
+                        "targetUrl": "https://www.onetonline.org/find/descriptor/result/2.A.1.b",
+                        "targetCode": "2.A.1.b",
+                        "targetDescription": "Giving full attention to what other people are saying, taking time to understand the points being made.",
+                        "targetFramework": "O*NET Skills",
+                        "targetType": "ceasn:Competency"
+                      },
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Reading Comprehension",
+                        "targetUrl": "https://www.onetonline.org/find/descriptor/result/2.A.1.a",
+                        "targetCode": "2.A.1.a",
+                        "targetDescription": "Understanding written sentences and paragraphs in work related documents.",
+                        "targetFramework": "O*NET Skills",
+                        "targetType": "ceasn:Competency"
+                      },
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Intro to Programming",
+                        "targetUrl": "https://registry.example.org/credentials/intro-to-programming",
+                        "targetCode": "ce-0f8b2c1e-4d5a-4b6c-9e7f-1a2b3c4d5e6f",
+                        "targetFramework": "Example Credential Registry",
+                        "targetType": "ceterms:Credential"
+                      }
                     ]
                   }
                 }
@@ -7123,7 +7416,7 @@
             }
           },
           "207": {
-            "description": "Multi-Status - the Group was updated, but one or more framework skills could not be attached. Non-framework changes in the request are still saved.",
+            "description": "Multi-Status - the Group was updated, but one or more framework skills could not be attached or one or more `alignments` entries were not saved. Every other change in the request is still saved.",
             "headers": {},
             "content": {
               "application/json": {
@@ -7132,11 +7425,11 @@
                   "properties": {
                     "group": {
                       "type": "object",
-                      "description": "The Group as it was saved. Every field is the same as in the `200` response — read `skill_framework` and `skills` to see what was actually attached."
+                      "description": "The Group as it was saved. Every field is the same as in the `200` response — read `skill_framework`, `skills` and `alignments` to see what was actually saved."
                     },
                     "errors": {
                       "type": "array",
-                      "description": "One entry per problem. More than one can be returned: input-shape problems come first, then `skills_not_attached`, then `breadcrumb_ids_invalid`. See [Skills Frameworks Error Handling](#section/Errors/Skills-Frameworks-Error-Handling) for what each code means.",
+                      "description": "One entry per problem. More than one can be returned: input-shape problems come first, then `skills_not_attached`, then `breadcrumb_ids_invalid`, then any `alignments` errors. See [Skills Frameworks Error Handling](#section/Errors/Skills-Frameworks-Error-Handling) for what each code means.",
                       "items": {
                         "type": "object",
                         "properties": {
@@ -7150,7 +7443,9 @@
                               "version_retired",
                               "framework_skills_malformed",
                               "skills_not_attached",
-                              "breadcrumb_ids_invalid"
+                              "breadcrumb_ids_invalid",
+                              "alignments_malformed",
+                              "alignment_invalid"
                             ]
                           },
                           "message": {
@@ -7304,6 +7599,15 @@
                         59299,
                         59300
                       ]
+                    }
+                  ],
+                  "alignments": [
+                    {
+                      "targetName": "Intro to Programming",
+                      "targetUrl": "https://registry.example.org/credentials/intro-to-programming",
+                      "targetCode": "ce-0f8b2c1e-4d5a-4b6c-9e7f-1a2b3c4d5e6f",
+                      "targetFramework": "Example Credential Registry",
+                      "targetType": "ceterms:Credential"
                     }
                   ]
                 }
@@ -7485,6 +7789,51 @@
                       },
                       "required": [
                         "id"
+                      ]
+                    }
+                  },
+                  "alignments": {
+                    "type": "array",
+                    "description": "Full list of external alignments for the Group. **Omit the key** to leave the stored alignments untouched. **Send `[]` or `null`** to delete every stored alignment. Otherwise the array is treated as the complete desired state, matched on `targetUrl`:\n\n- An entry whose `targetUrl` matches a stored alignment updates it in place.\n- An entry with a new `targetUrl` is stored as a new alignment.\n- Stored alignments whose `targetUrl` is **absent** from the array are deleted.\n\nBecause the array replaces what is stored, read the Group first and send back its `alignments` with your change applied. Otherwise you delete alignments that someone else added.\n\nSending back the alignments derived from the Group's framework skills is safe: an entry that matches a derived alignment field for field is recognized and not stored. An entry that reuses a framework skill's `targetUrl` with different values is stored, and is returned in place of the derived one.\n\nEvery valid entry is saved; every invalid one is skipped and itemized in the `errors` array of a `207` response with the code `alignment_invalid`. An invalid entry aimed at a stored alignment leaves that alignment as it was. A Group stores at most 100 alignments.",
+                    "nullable": true,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "targetName": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Name of what the Group aligns to."
+                        },
+                        "targetUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "maxLength": 2000,
+                          "description": "Absolute `http` or `https` URL of what the Group aligns to, ideally a page that describes it. It identifies the alignment within the Group: no two stored alignments on a Group share a `targetUrl`, and if you send the same one twice the later entry wins."
+                        },
+                        "targetCode": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Identifier of the target within its framework or registry, when it has one."
+                        },
+                        "targetDescription": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "description": "Short description of the target."
+                        },
+                        "targetFramework": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Name of the framework or registry the target belongs to."
+                        },
+                        "targetType": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Kind of target. One of `ceasn:Competency`, `ceterms:Credential`, `CFItem`, `CFRubric`, `CFRubricCriterion`, `CFRubricCriterionLevel` or `CTDL`, or your own value made of `ext:` followed by letters, digits, `.`, `_` or `-` (for example `ext:JobRole`)."
+                        }
+                      },
+                      "required": [
+                        "targetName",
+                        "targetUrl"
                       ]
                     }
                   }
@@ -7996,6 +8345,51 @@
                               "breadcrumbs"
                             ]
                           }
+                        },
+                        "alignments": {
+                          "type": "array",
+                          "description": "Alignments of this Group to competencies, credentials or standards defined outside Accredible, each shaped as an Open Badges 3.0 `Alignment`. Empty when the Group has none; never `null`.\n\nThe array combines two sources:\n\n- **Derived from framework skills.** One entry for each distinct framework skill on the Group that has a `url`, ordered by name, with the framework's name as `targetFramework` and `ceasn:Competency` as `targetType`. These follow the Group's `skills` and are not stored separately.\n- **Stored on the Group.** The entries written through `alignments` on [Create a Group](#operation/Create%20a%20Group), [Update a Group](#operation/Update%20a%20Group) and [Clone a Group](#operation/Clone%20a%20Group), in the order they were first added.\n\nDerived entries come first. A stored alignment that has the same `targetUrl` as a framework skill is returned in place of the derived entry.\n\nThe same alignments are published as `alignment` in the Open Badges 2.0 and 3.0 data of the credentials issued from this Group.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "array",
+                                "description": "Always `[\"Alignment\"]`. Ignored when you send the entry back in a request.",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "targetName": {
+                                "type": "string",
+                                "description": "Name of what the Group aligns to. For a derived entry, the skill's name as the framework has it."
+                              },
+                              "targetUrl": {
+                                "type": "string",
+                                "description": "URL of what the Group aligns to. For a derived entry, the skill's `url`. Unique within the array."
+                              },
+                              "targetCode": {
+                                "type": "string",
+                                "description": "Identifier of the target within its framework or registry. For a derived entry, the skill's `identifier`. Omitted when there is none."
+                              },
+                              "targetDescription": {
+                                "type": "string",
+                                "description": "Short description of the target. For a derived entry, the skill's `description`. Omitted when there is none."
+                              },
+                              "targetFramework": {
+                                "type": "string",
+                                "description": "Name of the framework or registry the target belongs to. Omitted when there is none."
+                              },
+                              "targetType": {
+                                "type": "string",
+                                "description": "Kind of target, for example `ceasn:Competency` or `ceterms:Credential`. Omitted when there is none."
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "targetName",
+                              "targetUrl"
+                            ]
+                          }
                         }
                       }
                     }
@@ -8132,6 +8526,40 @@
                           }
                         ]
                       }
+                    ],
+                    "alignments": [
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Active Listening",
+                        "targetUrl": "https://www.onetonline.org/find/descriptor/result/2.A.1.b",
+                        "targetCode": "2.A.1.b",
+                        "targetDescription": "Giving full attention to what other people are saying, taking time to understand the points being made.",
+                        "targetFramework": "O*NET Skills",
+                        "targetType": "ceasn:Competency"
+                      },
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Reading Comprehension",
+                        "targetUrl": "https://www.onetonline.org/find/descriptor/result/2.A.1.a",
+                        "targetCode": "2.A.1.a",
+                        "targetDescription": "Understanding written sentences and paragraphs in work related documents.",
+                        "targetFramework": "O*NET Skills",
+                        "targetType": "ceasn:Competency"
+                      },
+                      {
+                        "type": [
+                          "Alignment"
+                        ],
+                        "targetName": "Intro to Programming",
+                        "targetUrl": "https://registry.example.org/credentials/intro-to-programming",
+                        "targetCode": "ce-0f8b2c1e-4d5a-4b6c-9e7f-1a2b3c4d5e6f",
+                        "targetFramework": "Example Credential Registry",
+                        "targetType": "ceterms:Credential"
+                      }
                     ]
                   }
                 }
@@ -8139,7 +8567,7 @@
             }
           },
           "207": {
-            "description": "Multi-Status - the Group was cloned, but the original Group's framework skills could not be copied because its framework version has been retired, or its framework is mid-retirement for that Department. The clone is created without a framework.",
+            "description": "Multi-Status - the Group was cloned, but the original Group's framework skills could not be copied because its framework version has been retired, or its framework is mid-retirement for that Department. The clone is created without a framework. Also returned when one or more `alignments` entries sent in the request were not stored.",
             "headers": {},
             "content": {
               "application/json": {
@@ -8148,11 +8576,11 @@
                   "properties": {
                     "group": {
                       "type": "object",
-                      "description": "The Group as it was saved. Every field is the same as in the `200` response — read `skill_framework` and `skills` to see what was actually attached."
+                      "description": "The Group as it was saved. Every field is the same as in the `200` response — read `skill_framework`, `skills` and `alignments` to see what was actually saved."
                     },
                     "errors": {
                       "type": "array",
-                      "description": "One entry per problem. More than one can be returned: input-shape problems come first, then `skills_not_attached`, then `breadcrumb_ids_invalid`. See [Skills Frameworks Error Handling](#section/Errors/Skills-Frameworks-Error-Handling) for what each code means.",
+                      "description": "One entry per problem. More than one can be returned: input-shape problems come first, then `skills_not_attached`, then `breadcrumb_ids_invalid`, then any `alignments` errors. See [Skills Frameworks Error Handling](#section/Errors/Skills-Frameworks-Error-Handling) for what each code means.",
                       "items": {
                         "type": "object",
                         "properties": {
@@ -8166,7 +8594,9 @@
                               "version_retired",
                               "framework_skills_malformed",
                               "skills_not_attached",
-                              "breadcrumb_ids_invalid"
+                              "breadcrumb_ids_invalid",
+                              "alignments_malformed",
+                              "alignment_invalid"
                             ]
                           },
                           "message": {
@@ -8380,6 +8810,51 @@
                       "required": [
                         "kind",
                         "text"
+                      ]
+                    }
+                  },
+                  "alignments": {
+                    "type": "array",
+                    "description": "External alignments for the cloned Group. **Omit the key** to copy the original Group's stored alignments as-is. **Provide an array** to store those alignments in place of the original's; `[]` or `null` creates the clone with no stored alignments. Entries follow the same rules as on [Create a Group](#operation/Create%20a%20Group): invalid ones are skipped and itemized in the `errors` array of a `207` response with the code `alignment_invalid`.\n\nAlignments derived from framework skills are never stored, so they are not copied. The clone gets them from its own framework skills.",
+                    "nullable": true,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "targetName": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Name of what the Group aligns to."
+                        },
+                        "targetUrl": {
+                          "type": "string",
+                          "format": "uri",
+                          "maxLength": 2000,
+                          "description": "Absolute `http` or `https` URL of what the Group aligns to, ideally a page that describes it. It identifies the alignment within the Group: no two stored alignments on a Group share a `targetUrl`, and if you send the same one twice the later entry wins."
+                        },
+                        "targetCode": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Identifier of the target within its framework or registry, when it has one."
+                        },
+                        "targetDescription": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "description": "Short description of the target."
+                        },
+                        "targetFramework": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Name of the framework or registry the target belongs to."
+                        },
+                        "targetType": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "description": "Kind of target. One of `ceasn:Competency`, `ceterms:Credential`, `CFItem`, `CFRubric`, `CFRubricCriterion`, `CFRubricCriterionLevel` or `CTDL`, or your own value made of `ext:` followed by letters, digits, `.`, `_` or `-` (for example `ext:JobRole`)."
+                        }
+                      },
+                      "required": [
+                        "targetName",
+                        "targetUrl"
                       ]
                     }
                   }
@@ -9091,6 +9566,51 @@
                                 "breadcrumbs"
                               ]
                             }
+                          },
+                          "alignments": {
+                            "type": "array",
+                            "description": "Alignments of this Group to competencies, credentials or standards defined outside Accredible, each shaped as an Open Badges 3.0 `Alignment`. Empty when the Group has none; never `null`.\n\nThe array combines two sources:\n\n- **Derived from framework skills.** One entry for each distinct framework skill on the Group that has a `url`, ordered by name, with the framework's name as `targetFramework` and `ceasn:Competency` as `targetType`. These follow the Group's `skills` and are not stored separately.\n- **Stored on the Group.** The entries written through `alignments` on [Create a Group](#operation/Create%20a%20Group), [Update a Group](#operation/Update%20a%20Group) and [Clone a Group](#operation/Clone%20a%20Group), in the order they were first added.\n\nDerived entries come first. A stored alignment that has the same `targetUrl` as a framework skill is returned in place of the derived entry.\n\nThe same alignments are published as `alignment` in the Open Badges 2.0 and 3.0 data of the credentials issued from this Group.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "array",
+                                  "description": "Always `[\"Alignment\"]`. Ignored when you send the entry back in a request.",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "targetName": {
+                                  "type": "string",
+                                  "description": "Name of what the Group aligns to. For a derived entry, the skill's name as the framework has it."
+                                },
+                                "targetUrl": {
+                                  "type": "string",
+                                  "description": "URL of what the Group aligns to. For a derived entry, the skill's `url`. Unique within the array."
+                                },
+                                "targetCode": {
+                                  "type": "string",
+                                  "description": "Identifier of the target within its framework or registry. For a derived entry, the skill's `identifier`. Omitted when there is none."
+                                },
+                                "targetDescription": {
+                                  "type": "string",
+                                  "description": "Short description of the target. For a derived entry, the skill's `description`. Omitted when there is none."
+                                },
+                                "targetFramework": {
+                                  "type": "string",
+                                  "description": "Name of the framework or registry the target belongs to. Omitted when there is none."
+                                },
+                                "targetType": {
+                                  "type": "string",
+                                  "description": "Kind of target, for example `ceasn:Competency` or `ceterms:Credential`. Omitted when there is none."
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "targetName",
+                                "targetUrl"
+                              ]
+                            }
                           }
                         },
                         "required": [
@@ -9266,6 +9786,40 @@
                             }
                           ]
                         }
+                      ],
+                      "alignments": [
+                        {
+                          "type": [
+                            "Alignment"
+                          ],
+                          "targetName": "Active Listening",
+                          "targetUrl": "https://www.onetonline.org/find/descriptor/result/2.A.1.b",
+                          "targetCode": "2.A.1.b",
+                          "targetDescription": "Giving full attention to what other people are saying, taking time to understand the points being made.",
+                          "targetFramework": "O*NET Skills",
+                          "targetType": "ceasn:Competency"
+                        },
+                        {
+                          "type": [
+                            "Alignment"
+                          ],
+                          "targetName": "Reading Comprehension",
+                          "targetUrl": "https://www.onetonline.org/find/descriptor/result/2.A.1.a",
+                          "targetCode": "2.A.1.a",
+                          "targetDescription": "Understanding written sentences and paragraphs in work related documents.",
+                          "targetFramework": "O*NET Skills",
+                          "targetType": "ceasn:Competency"
+                        },
+                        {
+                          "type": [
+                            "Alignment"
+                          ],
+                          "targetName": "Intro to Programming",
+                          "targetUrl": "https://registry.example.org/credentials/intro-to-programming",
+                          "targetCode": "ce-0f8b2c1e-4d5a-4b6c-9e7f-1a2b3c4d5e6f",
+                          "targetFramework": "Example Credential Registry",
+                          "targetType": "ceterms:Credential"
+                        }
                       ]
                     },
                     {
@@ -9333,7 +9887,8 @@
                         }
                       ],
                       "skill_framework": null,
-                      "skills": []
+                      "skills": [],
+                      "alignments": []
                     }
                   ],
                   "meta": {
